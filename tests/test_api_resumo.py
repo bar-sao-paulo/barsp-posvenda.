@@ -41,6 +41,18 @@ def test_token_errado(monkeypatch):
     assert c.get("/api/resumo?de=2026-10-02&ate=2026-10-01", headers=h).status_code == 400
 
 
+def test_token_com_aspas_ou_quebra_de_linha_na_variavel(monkeypatch):
+    # variável colada no Dokploy com aspas ou quebra de linha no fim: o Painel manda o token limpo
+    h = {"Authorization": f"Bearer {TOKEN}"}
+    for valor in (f'"{TOKEN}"', f"'{TOKEN}'", f"{TOKEN}\n", f"  {TOKEN} "):
+        monkeypatch.setenv("PAINEL_API_TOKEN", valor)
+        c = _app(criar_engine("sqlite://"))
+        assert c.get("/api/resumo", headers=h).status_code == 200, repr(valor)
+        assert c.get("/api/resumo", headers={"Authorization": "Bearer errado"}).status_code == 401
+    monkeypatch.setenv("PAINEL_API_TOKEN", '""')
+    assert _app(criar_engine("sqlite://")).get("/api/resumo", headers=h).status_code == 404
+
+
 def test_resumo_por_mes_sem_dados_de_cliente(monkeypatch):
     monkeypatch.setenv("PAINEL_API_TOKEN", TOKEN)
     eng = criar_engine("sqlite://")

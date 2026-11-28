@@ -122,11 +122,23 @@ def google(engine, de: date, ate: date) -> dict:
                 para_revisar=sum(situacoes.get(s, 0) for s in G.ABERTAS), meses=por_mes, ultimas=ultimas)
 
 
+def _limpar(valor: str) -> str:
+    """Tira espaços, quebra de linha e aspas em volta do token.
+
+    Variável colada no painel da VPS (Dokploy) pode vir com aspas (`PAINEL_API_TOKEN="..."`) ou com uma quebra de
+    linha no fim; o Painel de gestão manda o token limpo e a comparação falhava (401) mesmo com o valor certo.
+    """
+    valor = (valor or "").strip()
+    if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in "\"'":
+        valor = valor[1:-1].strip()
+    return valor
+
+
 def _autorizar() -> None:
-    token = os.environ.get("PAINEL_API_TOKEN", "")
+    token = _limpar(os.environ.get("PAINEL_API_TOKEN", ""))
     if len(token) < 32:
         abort(404)
-    enviado = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    enviado = _limpar(request.headers.get("Authorization", "").strip().removeprefix("Bearer "))
     if not hmac.compare_digest(enviado.encode(), token.encode()):
         abort(401)
 
