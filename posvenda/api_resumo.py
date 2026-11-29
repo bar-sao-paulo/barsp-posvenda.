@@ -11,6 +11,11 @@ GET /api/reputacao?de=AAAA-MM-DD&ate=AAAA-MM-DD (mesmo cabeçalho)
   últimas avaliações (estrelas, data, comentário e a resposta publicada), **sem o nome do autor**.
   Nenhum dado da pesquisa por WhatsApp (nome, telefone, texto, resumo) sai daqui.
 
+GET /api/crm (mesmo cabeçalho)
+  Para o módulo CRM do Painel: números dos clientes dos últimos 12 meses (base, ativos, em risco, VIPs, frequência,
+  mês a mês, pratos que mais trazem clientes, NPS por cliente). Só contagens e somas, sem nome, telefone ou chave
+  (ver `crm.py`).
+
 Sem a variável PAINEL_API_TOKEN (mínimo 32 caracteres) o endereço não existe (404). O token só é comparado.
 """
 from __future__ import annotations
@@ -25,6 +30,7 @@ from flask import abort, jsonify, request
 from sqlalchemy import and_, func, select
 
 from . import avaliacoes as G
+from . import crm as C
 from .db import avaliacoes_google, envios, respostas
 from .lista import TZ
 from .respostas import ATENCAO, CRITICO, POSITIVO, REVISAR
@@ -174,3 +180,8 @@ def registrar(app, *, engine, hoje: Callable[[], date]) -> None:
                             whatsapp=dict(meses=resumo(engine, de, ate, com_nps=True), em_revisao=em_revisao),
                             google=google(engine, de, ate),
                             fonte="Pós-venda Bar São Paulo (pesquisa por WhatsApp e avaliações do Google)"))
+
+    @app.get("/api/crm")
+    def api_crm():
+        _autorizar()
+        return jsonify(dict(C.resumo(engine, hoje()), fonte="Pós-venda Bar São Paulo (histórico das comandas)"))
