@@ -771,7 +771,9 @@ Toque em "Abrir no WhatsApp", envie a mensagem e volte para o próximo.</p>
 <div class="linha">{% if e.enviado_em %}<span class="ok">✓ enviado{% if e.wa_status %} · {{ {'sent': 'saiu', 'delivered': 'entregue', 'read': 'lida', 'failed': 'falhou'}.get(e.wa_status, e.wa_status) }}{% endif %}</span>
 <form method="post" action="{{ url_for('envio_desfazer', envio_id=e.id) }}"><input type="hidden" name="csrf" value="{{ session['csrf'] }}">
 <input type="hidden" name="data" value="{{ dia.isoformat() }}"><button class="btn2">Desfazer</button></form>
-{% else %}<button type="button" onclick="abrir({{ e.id }}, '{{ e.telefone }}')">Abrir no WhatsApp</button>{% endif %}</div></div>
+{% else %}<button type="button" onclick="abrir({{ e.id }}, '{{ e.telefone }}')">Abrir no WhatsApp</button>
+<button type="button" class="btn2" onclick="marcar({{ e.id }})" title="Para quando a mensagem já saiu e o cartão não ficou marcado">Já enviei</button>{% endif %}</div>
+<p class="erro" id="f{{ e.id }}" hidden>Não consegui marcar como enviado (a sessão pode ter caído). Recarregue a página e toque em "Já enviei", senão a resposta do cliente cai em Fora da lista.</p></div>
 {% endfor %}
 
 {% if dados.nao_enviados %}<div class="card"><h3 style="margin-top:0">Não enviados</h3>
@@ -782,11 +784,21 @@ Toque em "Abrir no WhatsApp", envie a mensagem e volte para o próximo.</p>
 function abrir(id, tel) {
   var msg = document.getElementById('m' + id).value;
   window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(msg), '_blank');
+  marcar(id);
+}
+// Só mostra "✓ enviado" se o painel gravou de verdade (resposta JSON ok); senão avisa no cartão.
+function marcar(id) {
+  var msg = document.getElementById('m' + id).value;
   var dados = new FormData(); dados.append('csrf', '{{ session['csrf'] }}'); dados.append('mensagem', msg);
-  fetch('/envio/' + id + '/enviado', {method: 'POST', body: dados}).then(function (r) {
-    if (r.ok) { var c = document.getElementById('e' + id); c.classList.add('enviado');
-      c.querySelector('.linha').innerHTML = '<span class="ok">✓ enviado</span>'; }
-  });
+  var falhou = function () { document.getElementById('f' + id).hidden = false; };
+  fetch('/envio/' + id + '/enviado', {method: 'POST', body: dados, redirect: 'error'}).then(function (r) {
+    return r.ok ? r.json() : null;
+  }).then(function (j) {
+    if (!j || !j.ok) { falhou(); return; }
+    var c = document.getElementById('e' + id); c.classList.add('enviado');
+    document.getElementById('f' + id).hidden = true;
+    c.querySelector('.linha').innerHTML = '<span class="ok">✓ enviado</span>';
+  }).catch(falhou);
 }
 </script>{% endblock %}""",
 

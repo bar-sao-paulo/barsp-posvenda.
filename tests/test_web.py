@@ -181,3 +181,19 @@ def test_cartao_de_resposta_mostra_a_pesquisa_e_a_segunda_mensagem(ambiente):
     assert "Nós · pesquisa enviada em" in html
     assert "Cliente · 2ª mensagem" in html
     assert e["telefone"] not in html
+
+
+def test_ja_enviei_marca_e_religa_a_resposta_que_chegou_antes(ambiente):
+    """07/12/2026: a resposta chegou e o cartão não estava marcado; "Já enviei" marca e a resposta sai de Fora da lista."""
+    from datetime import datetime, timezone
+    from posvenda import respostas
+    app, engine, takeat = ambiente
+    c = app.test_client()
+    _logar(c)
+    pagina = c.get("/envio?data=2026-10-02").get_data(as_text=True)
+    assert "Já enviei" in pagina and "Não consegui marcar como enviado" in pagina
+    joao = next(e for e in servico.obter_lista(engine, date(2026, 10, 2)).envios if e["nome"] == "João")
+    respostas.registrar_recebida(engine, joao["telefone"], "10, muito boa", "wamid.antes", datetime.now(timezone.utc))
+    assert c.post(f"/envio/{joao['id']}/enviado", data={"csrf": "errado"}).status_code == 400  # sessão caída
+    assert c.post(f"/envio/{joao['id']}/enviado", data={"csrf": _csrf(c)}).get_json() == {"ok": True}
+    assert respostas.fora_da_lista(engine, datetime(2026, 1, 1, tzinfo=timezone.utc), datetime(2027, 1, 1, tzinfo=timezone.utc)) == []
