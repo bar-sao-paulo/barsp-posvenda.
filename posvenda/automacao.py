@@ -299,6 +299,10 @@ def rodar_uma_vez(engine: Engine, cfg: Config, *, buscar=None, whatsapp=None, cl
             transcrever_audios(engine, whatsapp.baixar_midia, transcrever, agora)
         except Exception:
             log.exception("Transcrição dos áudios falhou")
+    try:  # resposta que chegou antes de o envio do telefone ficar marcado como enviado
+        respostas.religar_fora_da_lista(engine, agora)
+    except Exception:
+        log.exception("Religar as mensagens de Fora da lista falhou")
     respostas.processar_pendentes(engine, classificar, agora=agora,
                                   enviar_texto=whatsapp.enviar_texto if whatsapp else None,
                                   resposta_automatica=cfg.resposta_automatica, alertar=alertar)

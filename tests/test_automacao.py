@@ -789,3 +789,34 @@ def test_cartao_mostra_pesquisa_nossa_resposta_e_segunda_mensagem(engine):
     assert tipos == [("pesquisa", None, None), ("entrada", 1, False), ("saida", None, None), ("entrada", 2, True)]
     assert linha["conversa"][0]["texto"].startswith("Oi")
     assert linha["mensagens_do_cliente"] == 2
+
+
+# --------------------------------------------------------------------------- Fora da lista religada (07/12/2026)
+def test_resposta_antes_do_envio_marcado_e_religada(engine, monkeypatch):
+    monkeypatch.setattr(servico, "agora", lambda: AGORA)
+    """A resposta chegou antes de o envio ficar marcado como enviado: cai em Fora da lista e é ligada depois."""
+    assert _receber(engine, "10, muito boa", quando=AGORA - timedelta(hours=2)).acao == "fora_da_lista"
+    _receber(engine, "Bom dia!", telefone="5543988887777", wa_id="wamid.x", quando=AGORA - timedelta(hours=2))
+    assert respostas.religar_fora_da_lista(engine, AGORA) == 0  # ninguém marcado como enviado ainda
+    _enviar_tudo(engine)  # marca enviado agora (depois das mensagens)
+    assert respostas.religar_fora_da_lista(engine, AGORA + timedelta(minutes=1)) == 1
+    r = _resposta(engine)
+    assert r.status == respostas.AGUARDANDO
+    fora = respostas.fora_da_lista(engine, AGORA - timedelta(days=1), AGORA + timedelta(days=1))
+    assert [m["telefone"] for m in fora] == ["5543988887777"]  # quem não está na lista continua fora
+    assert respostas.religar_fora_da_lista(engine, AGORA + timedelta(minutes=2)) == 0
+
+
+def test_religar_nao_usa_envio_marcado_muito_depois(engine, monkeypatch):
+    monkeypatch.setattr(servico, "agora", lambda: AGORA)
+    _receber(engine, "10", quando=AGORA - timedelta(days=3))
+    _enviar_tudo(engine)  # marcado 3 dias depois da mensagem: não é a pesquisa que ela respondeu
+    assert respostas.religar_fora_da_lista(engine, AGORA) == 0
+    assert _resposta(engine) is None
+
+
+def test_religar_pelo_telefone_sem_o_9(engine, monkeypatch):
+    monkeypatch.setattr(servico, "agora", lambda: AGORA)
+    _receber(engine, "Estava tudo ótimo nota 10!", telefone="551100000023", quando=AGORA - timedelta(minutes=30))
+    _enviar_tudo(engine)
+    assert respostas.religar_fora_da_lista(engine, AGORA) == 1

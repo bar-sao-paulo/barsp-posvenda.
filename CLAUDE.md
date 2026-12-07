@@ -24,6 +24,8 @@ Sistema **separado** do painel de gestão (barsp-gestao): não importar código 
 - Respostas: 🔴 0–5, 🟡 6–8, 🟢 9–10; elogio curto sem crítica ("ótimo", "tudo certo", 👍, ❤️) ou sugestão sem crítica = 9 estimada; neutra/ambígua ("ok", "oi", resposta automática) = 8 estimada; elogio claro com ressalva leve (sal, preço, demora, temperatura) = 9 ou 10 estimada (`respostas.eh_elogio_com_ressalva_leve`, Emerson, 13/11/2026); ressalva vai para Resumo e Ação.
 - 🔴 nunca sai sozinha ("Revisar antes de enviar"). Resposta ligada só pelo telefone (DDD + 8 últimos dígitos);
   número que não está na lista fica em "Fora da lista". "PARAR" bloqueia o telefone.
+  Mensagem que chegou antes de o envio do telefone ficar marcado como enviado (até 1 dia antes) é religada pelo
+  telefone a cada minuto (`respostas.religar_fora_da_lista`, 07/12/2026).
 - Áudio: o Claude não ouve. O id da mídia fica em `mensagens.midia_id` (o arquivo não é guardado; o painel busca na Meta
   ao tocar); áudio sem texto (`direcao="equipe"` escrito pela equipe ou `"transcrito"`) vai para "Revisar antes de enviar".
   Com `OPENAI_API_KEY`, o agendador transcreve cada áudio uma vez (`transcricao.py`, trava `transcrever:<id>`); o áudio

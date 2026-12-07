@@ -255,6 +255,50 @@ def registrar_recebida(engine: Engine, telefone: str, texto: str, wa_id: str, qu
     return Resultado("resposta", envio_id)
 
 
+MARCADO_DEPOIS = timedelta(days=1)  # envio marcado como enviado até 1 dia depois da resposta do cliente
+
+
+def religar_fora_da_lista(engine: Engine, agora: datetime | None = None) -> int:
+    """Liga ao cliente as mensagens que caíram em "Fora da lista" porque chegaram antes de o envio daquele
+    telefone estar marcado como enviado (ex.: a pesquisa saiu e o "✓ enviado" só foi gravado depois).
+    Ligação só pelo telefone (DDD + 8 últimos dígitos), como em `registrar_recebida`; quem não está em nenhuma
+    lista continua fora. Roda a cada minuto no agendador e ao marcar um envio. Devolve quantas foram ligadas."""
+    agora = agora or agora_utc()
+    with engine.connect() as con:
+        soltas = [dict(r._mapping) for r in con.execute(select(mensagens).where(and_(
+            mensagens.c.envio_id.is_(None), mensagens.c.direcao == "entrada",
+            mensagens.c.criado_em >= agora - timedelta(days=DIAS_PARA_LIGAR))).order_by(mensagens.c.criado_em))]
+        if not soltas:
+            return 0
+        enviados = [dict(r._mapping) for r in con.execute(select(envios.c.id, envios.c.telefone, envios.c.enviado_em)
+                    .where(and_(envios.c.enviado_em.is_not(None),
+                                envios.c.enviado_em >= agora - timedelta(days=2 * DIAS_PARA_LIGAR))))]
+    por_chave: dict[str, list[dict[str, Any]]] = {}
+    for e in enviados:
+        por_chave.setdefault(chave_telefone(e["telefone"]), []).append(e)
+    ligadas = 0
+    for m in soltas:
+        quando = _utc(m["criado_em"])
+        candidatos = [e for e in por_chave.get(chave_telefone(m["telefone"]), [])
+                      if quando - timedelta(days=DIAS_PARA_LIGAR) <= _utc(e["enviado_em"]) <= quando + MARCADO_DEPOIS]
+        if not candidatos:
+            continue
+        antes = [e for e in candidatos if _utc(e["enviado_em"]) <= quando]
+        envio = (max(antes, key=lambda e: _utc(e["enviado_em"])) if antes
+                 else min(candidatos, key=lambda e: _utc(e["enviado_em"])))
+        with engine.begin() as con:
+            con.execute(update(mensagens).where(mensagens.c.id == m["id"]).values(envio_id=envio["id"]))
+        if eh_pedido_para_parar(m["texto"]):  # o bloqueio já foi feito quando a mensagem chegou
+            _salvar_resposta(engine, envio["id"], quando, status=IGNORADO,
+                             resumo="Pediu para não receber mais a pesquisa", motivo="Cliente respondeu PARAR")
+        else:
+            _salvar_resposta(engine, envio["id"], quando, status=AGUARDANDO)
+        ligadas += 1
+    if ligadas:
+        log.info("%s mensagem(ns) de Fora da lista ligada(s) ao envio do mesmo telefone.", ligadas)
+    return ligadas
+
+
 def _salvar_resposta(engine: Engine, envio_id: int, quando: datetime, *, status: str, resumo: str = "",
                      motivo: str = "") -> None:
     with engine.begin() as con:

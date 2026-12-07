@@ -284,6 +284,7 @@ def criar_app(engine=None, buscar_sessoes=None, usuario: str | None = None, senh
             flash("WhatsApp não configurado no Railway (WHATSAPP_TOKEN e WHATSAPP_PHONE_NUMBER_ID).")
         else:
             res = automacao.enviar_dia(engine, dia, wa.enviar_modelo, cfg.modelos)
+            respostas.religar_fora_da_lista(engine)
             erros = res.erros_diferentes
             flash(f"Pesquisa pelo WhatsApp: {res.resumo}."
                   + (f" Erro: {erros[0]}" if len(erros) == 1 else "")
@@ -294,6 +295,7 @@ def criar_app(engine=None, buscar_sessoes=None, usuario: str | None = None, senh
     def envio_enviado(envio_id: int):
         if not servico.marcar_enviado(engine, envio_id, request.form.get("mensagem")):
             abort(404)
+        respostas.religar_fora_da_lista(engine)
         return jsonify(ok=True)
 
     @app.post("/envio/<int:envio_id>/desfazer")
