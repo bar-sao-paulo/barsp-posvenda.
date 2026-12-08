@@ -5,7 +5,8 @@ Regras (instruções do projeto Pós-venda):
   telefone válido e telefones repetidos (um envio por pessoa). Cada retirada fica listada com o motivo.
 - Pedidos do iFood ficam de fora: o iFood não passa o telefone do cliente.
 - Versão A, B ou C sorteada de forma equilibrada (nenhuma passa de metade da lista com 3 ou mais clientes).
-- [Nome] = primeiro nome; [prato/pedido] = prato principal com artigo; sem prato = "seu pedido";
+- [Nome] = primeiro nome; [prato/pedido] = prato principal com artigo; sem prato (ou só acompanhamentos, como arroz
+  e feijão) = "seu pedido";
   sem nome = "Oi! Aqui é a Thais…".
 
 Campos da comanda (md/v1/referencia/pedidos/getTableSessionsV1.md):
@@ -45,6 +46,13 @@ _NAO_PRATO = re.compile(
     r"\b(chopp?|chope|suco|sucos|refri|refrigerante|lata|agua|aguas|cerveja|long neck|vinho|taca|dose|"
     r"cafe|expresso|h2o|soda|drink|caipi\w*|jarra|molho|pimenta|gelo|energetico|coca|pepsi|guarana|"
     r"schweppes|tonica|kinder|limonada|cha|whisky|vodka|gin|amarula|caneca|garrafa)\b"
+)
+# Acompanhamentos vendidos à parte (nome inteiro, sem acento e em minúsculas). Pedido só com acompanhamentos não tem
+# "prato": com dois ou mais deles a pesquisa fala de "seu pedido", e não de um item só (Emerson, 08/12/2026: o cliente
+# pediu arroz branco e feijão e a pesquisa perguntou só do feijão).
+_ACOMPANHAMENTO = re.compile(
+    r"(porcao de |meia porcao de )?(arroz( branco| integral| simples)?|feijao( caseiro| preto| carioca| simples)?|"
+    r"farofa( simples| da casa)?|vinagrete|pure( de batata)?|ovo( frito)?|banana( frita| a milanesa)?)"
 )
 _PORCAO = re.compile(r"\b\d+\s*(a\s*\d+\s*)?pessoas?\b|\bexecutiv[oa]\b", re.IGNORECASE)
 _NOMES_GENERICOS = {"cliente", "mesa", "balcao", "consumidor", "delivery", "ifood", "teste", "sem", "nao", "comanda"}
@@ -106,6 +114,10 @@ def limpar_prato(nome: str) -> str:
 
 def eh_prato(nome: str) -> bool:
     return bool(nome) and not _NAO_PRATO.search(sem_acento(nome))
+
+
+def eh_acompanhamento(nome: str) -> bool:
+    return bool(_ACOMPANHAMENTO.fullmatch(sem_acento(nome).lower().strip()))
 
 
 def artigo(prato: str) -> str:
@@ -198,8 +210,10 @@ def _preco(valor: Any) -> float:
 
 
 def prato_principal(bill: dict[str, Any]) -> str | None:
-    """Item de comida mais caro da conta (bebidas e molhos ficam de fora)."""
+    """Item de comida mais caro da conta (bebidas e molhos ficam de fora). Acompanhamento (arroz, feijão...) só vira o
+    prato se for o único item de comida; com dois ou mais acompanhamentos e nenhum prato, None ("seu pedido")."""
     melhor, melhor_preco = None, -1.0
+    acompanhamentos: set[str] = set()
     for cesta in bill.get("order_baskets") or []:
         if cesta.get("canceled_at"):
             continue
@@ -209,9 +223,14 @@ def prato_principal(bill: dict[str, Any]) -> str | None:
             nome = limpar_prato(((pedido.get("product") or {}).get("name")) or "")
             if not eh_prato(nome):
                 continue
+            if eh_acompanhamento(nome):
+                acompanhamentos.add(nome)
+                continue
             preco = _preco(pedido.get("price"))
             if preco > melhor_preco:
                 melhor, melhor_preco = nome, preco
+    if melhor is None and len(acompanhamentos) == 1:
+        return acompanhamentos.pop()
     return melhor
 
 
