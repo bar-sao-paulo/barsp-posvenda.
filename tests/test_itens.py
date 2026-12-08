@@ -93,7 +93,7 @@ def test_pagina_e_ia_mostram_os_itens(engine):
     html = c.get("/envio").get_data(as_text=True)
     assert "<b>Consumiu:</b> 1x Salada Caesar · 1x Brownie" in html
     e = next(x for x in servico.obter_lista(engine, DIA).envios if x["telefone"] == JOAO)
-    assert "Tudo o que consumiu: 1x Chopp Brahma" in montar_contexto(e, ["ótimo"], "sem compras registradas")
+    assert "Tudo o que consumiu nesse dia (pedido inteiro): 1x Chopp Brahma" in montar_contexto(e, ["ótimo"], "sem compras registradas")
 
 
 def test_mesa_no_salao_e_numero_do_pedido_no_delivery():

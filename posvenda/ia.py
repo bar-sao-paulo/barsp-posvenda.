@@ -40,6 +40,12 @@ ela precisa aparecer no resumo e na ação.
 porção etc.), como "Oi eu gostei muito, só achei um acima do sal pra mim 🙏": nota 9 (ou 10 se o elogio for \
 forte), estimada, 🟢. Não baixe para 8 por causa da ressalva: ela vai no campo ressalva e aparece no resumo e na ação.
 
+O pedido: "Tudo o que consumiu" é o pedido inteiro do cliente naquele dia (não é o histórico). "Prato/pedido" é só \
+o item citado na pesquisa: a crítica pode ser sobre qualquer item do pedido. Se o cliente diz que veio um item que \
+não está no pedido (ex.: pediu arroz branco e veio arroz carreteiro), trate como item trocado na montagem: o resumo \
+diz o que foi pedido e o que veio, e a ação pede para conferir a montagem e a expedição daquele pedido. Na resposta \
+ao cliente, reconheça a troca sem culpar ninguém.
+
 Resumo: até 15 palavras, sem ponto e vírgula.
 
 Resposta sugerida (WhatsApp, em nome da Thais):
@@ -129,8 +135,8 @@ def montar_contexto(cliente: dict[str, Any], textos: list[str], historico: str) 
         "<cliente>",
         f"Primeiro nome: {cliente.get('nome') or 'sem nome'}",
         f"Origem: {cliente.get('origem')}",
-        f"Prato/pedido: {cliente.get('prato') or 'seu pedido'}",
-        f"Tudo o que consumiu: {cliente.get('itens') or 'não informado'}",
+        f"Prato/pedido citado na pesquisa: {cliente.get('prato') or 'seu pedido'}",
+        f"Tudo o que consumiu nesse dia (pedido inteiro): {cliente.get('itens') or 'não informado'}",
         f"Versão da pesquisa: {cliente.get('versao')}",
         f"Histórico (só para a ação da equipe, nunca citar na resposta): {historico}",
         "</cliente>",

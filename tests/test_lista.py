@@ -125,3 +125,22 @@ def test_versoes_mantem_as_ja_sorteadas():
     tels = ["a", "b", "c", "d"]
     v = lista.sortear_versoes(tels, {"a": "B", "z": "C"}, random.Random(1))
     assert v["a"] == "B" and set(v) == set(tels)
+
+
+def test_so_acompanhamentos_vira_seu_pedido():
+    # Pedido só de arroz branco e feijão: a pesquisa fala do pedido todo, não só do feijão.
+    c = conta("X", "(11) 98765-4321", pedido("Arroz Branco", 12.0), pedido("Feijão Caseiro", 14.0))
+    assert lista.prato_principal(c) is None
+    assert lista.frase_do_prato(lista.prato_principal(c)) == "seu pedido"
+
+
+def test_acompanhamento_nao_passa_na_frente_do_prato():
+    c = conta("X", "(11) 98765-4321", pedido("Porção de Arroz Branco", 30.0), pedido("Feijão Caseiro", 28.0),
+              pedido("Frango Grelhado", 25.0))
+    assert lista.prato_principal(c) == "Frango Grelhado"
+
+
+@pytest.mark.parametrize("nome", ["Feijão Caseiro", "Arroz Carreteiro", "Feijoada", "Arroz de Pato"])
+def test_um_item_so_continua_sendo_o_prato(nome):
+    c = conta("X", "(11) 98765-4321", pedido(nome, 20.0), pedido("Coca-Cola Lata", 7.0))
+    assert lista.prato_principal(c) == nome
